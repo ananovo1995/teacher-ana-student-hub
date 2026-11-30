@@ -53,6 +53,25 @@ button,input{font:inherit} a{color:inherit}
 @media(max-width:1000px){.layout{grid-template-columns:1fr} .sidebar{position:relative;top:auto;display:flex;overflow:auto} .sidebar button{width:auto;white-space:nowrap} .g4{grid-template-columns:1fr 1fr} .g3,.resource-list{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.topbar-inner{padding:10px 14px} .layout{padding:18px 14px 50px} .brand small{display:none} .owl{width:52px;height:43px;background-size:250px 141px} .g4,.g3,.g2,.resource-list,.metrics{grid-template-columns:1fr} .hub-header{grid-template-columns:1fr;padding:25px 20px} .hub-header h1{font-size:36px} .section-head{align-items:flex-start;flex-direction:column} .search{width:100%;min-width:0}}
 .evidence-field{margin:18px 0}.evidence-field h4{margin:0 0 7px;font-size:13px;color:var(--teal)}.evidence-field p{margin:0;white-space:pre-wrap;line-height:1.65;font-size:14px;overflow-wrap:anywhere}.evidence-limit{font-size:12px!important;margin-top:18px}
+
+/* Family curriculum roadmap: published, student-scoped resources only. */
+.curriculum-hero{background:linear-gradient(120deg,#e3f6f1,#f7fbff);border:1px solid var(--line);border-radius:22px;padding:26px}
+.curriculum-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.curriculum-top h2{margin:5px 0 8px}.curriculum-top p{max-width:720px}
+.curriculum-route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.curriculum-stop{background:#fff;border:1px solid var(--line);border-top:4px solid var(--mint);border-radius:15px;padding:16px}
+.curriculum-stop:nth-child(3n+2){border-top-color:var(--blue)}.curriculum-stop:nth-child(3n){border-top-color:var(--yellow)}
+.curriculum-number{display:inline-grid;place-items:center;background:var(--mintsoft);color:var(--teal);font-weight:800;border-radius:50%;width:30px;height:30px}
+.curriculum-stop h3{font-size:16px;margin:11px 0 7px}.curriculum-stop p{font-size:14px;line-height:1.5;margin:0}
+.curriculum-skills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.curriculum-skill{background:#fff;border-radius:12px;padding:13px;font-size:14px;line-height:1.5}
+.curriculum-skill strong{display:block;color:var(--dark);margin-bottom:4px}
+.curriculum-cycle{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 10px}
+.curriculum-cycle span{padding:8px 12px;background:#fff5d9;border-radius:10px;font-size:14px}
+.curriculum-note{font-size:13px;color:var(--muted);line-height:1.6;margin:12px 0 0}
+@media(max-width:1000px){.curriculum-route,.curriculum-skills{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.curriculum-hero{padding:18px}.curriculum-route,.curriculum-skills{grid-template-columns:1fr}.curriculum-top .btn{width:100%;text-align:center}}
+
 </style>
 <meta name="robots" content="noindex,nofollow">
 </head>
@@ -299,20 +318,22 @@ async function loadFamily() {
 async function openStudent(studentId) {
   setStatus(true, 'Abrindo Student Hub...');
   try {
-    const [sRes,rRes,pRes,eRes,uRes,aRes,upRes] = await Promise.all([
+    const [sRes,rRes,pRes,eRes,uRes,aRes,upRes,jRes] = await Promise.all([
       supabase.from('students').select('id,full_name,current_level').eq('id', studentId).single(),
       supabase.from('reports').select('*').eq('student_id', studentId),
       supabase.from('progress_maps').select('*').eq('student_id', studentId).order('school_year', {ascending:false}).limit(1),
       supabase.from('enrollments').select('class_id').eq('student_id', studentId).eq('active', true),
       supabase.from('family_updates').select('*').eq('student_id', studentId).eq('published', true).order('lesson_date', {ascending:false}),
       supabase.from('task_assignments').select('task_id,status,completed_at').eq('student_id', studentId),
-      profile.role === 'teacher' ? supabase.from('lesson_evidence').select('*').eq('student_id',studentId).order('lesson_date',{ascending:false}).limit(10) : Promise.resolve({data:[],error:null})
+      profile.role === 'teacher' ? supabase.from('lesson_evidence').select('*').eq('student_id',studentId).order('lesson_date',{ascending:false}).limit(10) : Promise.resolve({data:[],error:null}),
+      supabase.from('resources').select('title,url,resource_type').eq('student_id',studentId).eq('family_visible',true).eq('resource_type','curriculum_2027_kids_a1plus').limit(1)
     ]);
     for (const r of [sRes,rRes,pRes,eRes,uRes,aRes,upRes]) if (r.error) throw r.error;
 
     const student = sRes.data;
     const reports = (rRes.data || []).sort((a,b) => (b.school_year||0)-(a.school_year||0) || String(b.title).localeCompare(String(a.title)));
     const progress = (pRes.data || [])[0];
+    const curriculumResource = jRes.error ? null : (jRes.data || [])[0];
     const classIds = (eRes.data || []).map(x => x.class_id);
 
     let classes = [], units = [], tasks = [];
@@ -350,6 +371,23 @@ function renderStudentHub(student, classes, reports, progress, units, tasks, upd
   const goals = Array.isArray(progress?.language_goals) ? progress.language_goals : [];
   const cls = classes.map(c=>c.name).join(' · ');
 
+
+  let curriculumUrl = '';
+  try {
+    const candidate = new URL(curriculumResource?.url || '');
+    if (candidate.protocol === 'https:' && ['drive.google.com','docs.google.com'].includes(candidate.hostname)) curriculumUrl = candidate.href;
+  } catch (_) {}
+  const curriculumStops = [{"title":"MITOLOGIA GREGA","description":"Conhecer personagens, fazer perguntas e explicar escolhas."},{"title":"CONTOS AO REDOR DO MUNDO","description":"Ouvir histórias, contar acontecimentos e conversar sobre atitudes."},{"title":"ANIMAIS PRÉ-HISTÓRICOS","description":"Investigar pistas, descrever o passado e comparar animais."},{"title":"ITÁLIA","description":"Conhecer lugares e modos de viver, fazer pedidos e planejar uma visita."},{"title":"INVENÇÕES","description":"Descobrir problemas e soluções, explicar funções e contar tentativas."},{"title":"AUSTRÁLIA","description":"Explorar paisagens, compartilhar descobertas e conversar sobre viagens."},{"title":"REVISÃO E INTEGRAÇÃO","description":"Usar o que aprendemos em situações novas e reconhecer os avanços."},{"title":"NATAL","description":"Ler, narrar, agradecer e compartilhar intenções e gestos de generosidade."}];
+  const curriculumSkills = [["Conversar e compreender","Fazer perguntas, continuar uma troca e usar o que ouviu para responder."],["Ler e escrever","Compreender textos curtos e registrar ideias próprias, ligando frases."],["Sons e pronúncia","Relacionar sons e letras, ler com mais segurança e falar com clareza."],["Autonomia e convivência","Tentar, pedir ajuda, ouvir, cooperar e revisar o próprio trabalho."]];
+  const curriculumHtml = curriculumResource ? `<section class="section" aria-labelledby="curriculum-2027-title"><article class="curriculum-hero">
+    <div class="curriculum-top"><div><div class="eyebrow">Living Curriculum | Kids A1+</div><h2 id="curriculum-2027-title">Nosso percurso em 2027</h2><p>Vamos fortalecer o A2 e avançar em direção ao A2+, com mais iniciativa para conversar, ler, narrar e escrever. As conquistas e os apoios serão acompanhados individualmente.</p></div>
+    ${curriculumUrl ? `<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(curriculumUrl)}">Abrir mapa visual em PDF ↗</a>` : ''}</div>
+    <div class="curriculum-route">${curriculumStops.map((x,i)=>`<section class="curriculum-stop"><span class="curriculum-number" aria-label="Unidade ${i+1}">${String(i+1).padStart(2,'0')}</span><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p></section>`).join('')}</div>
+    <h3>O que queremos ver crescer</h3><div class="curriculum-skills">${curriculumSkills.map(x=>`<div class="curriculum-skill"><strong>${esc(x[0])}</strong>${esc(x[1])}</div>`).join('')}</div>
+    <div class="curriculum-cycle"><span><b>SEE • VER</b> histórias, arte e ideias</span><span><b>LIVE • VIVER</b> investigar, conversar e experimentar</span><span><b>EXPRESS • EXPRESSAR</b> narrar, escrever e compartilhar</span></div>
+    <p class="curriculum-note">O percurso previsto pode ser ajustado à aprendizagem. A2+ é uma meta de desenvolvimento, verificada por evidências; cada criança parte de um ponto diferente. Os próximos passos individuais estão logo abaixo.</p>
+  </article></section>` : '';
+
   const reportsHtml = reports.length ? reports.map(r => `<article class="card report">
     <div><div class="eyebrow">${esc(r.period_label || r.school_year || '')}</div><h3>${esc(r.title)}</h3><p>Nível registrado: <b>${esc(r.cefr_level || '—')}</b></p>
     <div class="metrics">
@@ -378,6 +416,8 @@ function renderStudentHub(student, classes, reports, progress, units, tasks, upd
       <div><div class="eyebrow">${esc(cls || 'Student Journey')}</div><h1>${esc(student.full_name)}</h1><p>Unidades, relatórios, progresso, tarefas e próximos passos reunidos em um único espaço.</p></div>
       <div class="levelbox"><small>Último nível registrado</small><strong>${esc(student.current_level || last?.cefr_level || '—')}</strong><span>${progress ? `Meta: ${esc(progress.target_level || '—')}` : 'Mapa de progressão em construção'}</span></div>
     </section>
+
+    ${curriculumHtml}
 
     ${progress ? `<section class="section"><article class="card progress-map"><div class="eyebrow" style="color:#c7eee7">Mapa de progressão ${esc(progress.school_year)}</div><h3>${esc(progress.current_level||'')} → ${esc(progress.target_level||'')}</h3><p>${esc(progress.summary||'')}</p>
       <div class="chips">${strengths.map(x=>`<span class="chip">✓ ${esc(x)}</span>`).join('')}</div>
