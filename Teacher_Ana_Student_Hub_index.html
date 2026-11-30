@@ -354,13 +354,13 @@ async function openStudent(studentId) {
       tasks = (t||[]).map(task => ({...task, assignment: assignments.find(a => a.task_id === task.id)}));
     }
 
-    renderStudentHub(student, classes, reports, progress, units, tasks, uRes.data||[], upRes.data||[]);
+    renderStudentHub(student, classes, reports, progress, units, tasks, uRes.data||[], upRes.data||[], curriculumResource);
   } catch (e) {
     alert('Não foi possível abrir o Hub: ' + errMessage(e));
   } finally { setStatus(false); }
 }
 
-function renderStudentHub(student, classes, reports, progress, units, tasks, updates, evidence) {
+function renderStudentHub(student, classes, reports, progress, units, tasks, updates, evidence, curriculumResource = null) {
   $('teacherArea').classList.add('hidden');
   $('familyArea').classList.add('hidden');
   $('studentHub').classList.remove('hidden');
