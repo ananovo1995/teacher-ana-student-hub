@@ -326,7 +326,7 @@ async function openStudent(studentId) {
       supabase.from('family_updates').select('*').eq('student_id', studentId).eq('published', true).order('lesson_date', {ascending:false}),
       supabase.from('task_assignments').select('task_id,status,completed_at').eq('student_id', studentId),
       profile.role === 'teacher' ? supabase.from('lesson_evidence').select('*').eq('student_id',studentId).order('lesson_date',{ascending:false}).limit(10) : Promise.resolve({data:[],error:null}),
-      supabase.from('resources').select('title,url,resource_type').eq('student_id',studentId).eq('family_visible',true).eq('resource_type','curriculum_2027_kids_a1plus').limit(1)
+      supabase.from('resources').select('title,url,resource_type').eq('student_id',studentId).eq('family_visible',true).in('resource_type',['curriculum_2027_kids_a1plus','curriculum_2027_tweens_a2']).limit(1)
     ]);
     for (const r of [sRes,rRes,pRes,eRes,uRes,aRes,upRes]) if (r.error) throw r.error;
 
@@ -377,15 +377,40 @@ function renderStudentHub(student, classes, reports, progress, units, tasks, upd
     const candidate = new URL(curriculumResource?.url || '');
     if (candidate.protocol === 'https:' && ['drive.google.com','docs.google.com'].includes(candidate.hostname)) curriculumUrl = candidate.href;
   } catch (_) {}
-  const curriculumStops = [{"title":"MITOLOGIA GREGA","description":"Conhecer personagens, fazer perguntas e explicar escolhas."},{"title":"CONTOS AO REDOR DO MUNDO","description":"Ouvir histórias, contar acontecimentos e conversar sobre atitudes."},{"title":"ANIMAIS PRÉ-HISTÓRICOS","description":"Investigar pistas, descrever o passado e comparar animais."},{"title":"ITÁLIA","description":"Conhecer lugares e modos de viver, fazer pedidos e planejar uma visita."},{"title":"INVENÇÕES","description":"Descobrir problemas e soluções, explicar funções e contar tentativas."},{"title":"AUSTRÁLIA","description":"Explorar paisagens, compartilhar descobertas e conversar sobre viagens."},{"title":"REVISÃO E INTEGRAÇÃO","description":"Usar o que aprendemos em situações novas e reconhecer os avanços."},{"title":"NATAL","description":"Ler, narrar, agradecer e compartilhar intenções e gestos de generosidade."}];
-  const curriculumSkills = [["Conversar e compreender","Fazer perguntas, continuar uma troca e usar o que ouviu para responder."],["Ler e escrever","Compreender textos curtos e registrar ideias próprias, ligando frases."],["Sons e pronúncia","Relacionar sons e letras, ler com mais segurança e falar com clareza."],["Autonomia e convivência","Tentar, pedir ajuda, ouvir, cooperar e revisar o próprio trabalho."]];
+  const kidsCurriculumStops = [{"title":"MITOLOGIA GREGA","description":"Conhecer personagens, fazer perguntas e explicar escolhas."},{"title":"CONTOS AO REDOR DO MUNDO","description":"Ouvir histórias, contar acontecimentos e conversar sobre atitudes."},{"title":"ANIMAIS PRÉ-HISTÓRICOS","description":"Investigar pistas, descrever o passado e comparar animais."},{"title":"ITÁLIA","description":"Conhecer lugares e modos de viver, fazer pedidos e planejar uma visita."},{"title":"INVENÇÕES","description":"Descobrir problemas e soluções, explicar funções e contar tentativas."},{"title":"AUSTRÁLIA","description":"Explorar paisagens, compartilhar descobertas e conversar sobre viagens."},{"title":"REVISÃO E INTEGRAÇÃO","description":"Usar o que aprendemos em situações novas e reconhecer os avanços."},{"title":"NATAL","description":"Ler, narrar, agradecer e compartilhar intenções e gestos de generosidade."}];
+  const kidsCurriculumSkills = [["Conversar e compreender","Fazer perguntas, continuar uma troca e usar o que ouviu para responder."],["Ler e escrever","Compreender textos curtos e registrar ideias próprias, ligando frases."],["Sons e pronúncia","Relacionar sons e letras, ler com mais segurança e falar com clareza."],["Autonomia e convivência","Tentar, pedir ajuda, ouvir, cooperar e revisar o próprio trabalho."]];
+  const isTweensCurriculum = curriculumResource?.resource_type === 'curriculum_2027_tweens_a2';
+  const tweensCurriculumStops = [
+    {title:"THE SECRET GARDEN",description:"Descrever personagens e mudanças, recontar acontecimentos e compartilhar planos."},
+    {title:"A GRAIN OF RICE",description:"Acompanhar uma sequência, comparar propostas e explicar escolhas e soluções."},
+    {title:"JAPANESE CHILDREN’S FAVORITE STORIES",description:"Ler uma seleção de contos, comparar personagens e conversar sobre experiências."},
+    {title:"THE RAILWAY CHILDREN",description:"Desenvolver relatos, pedir e oferecer ajuda e explicar atitudes e consequências."},
+    {title:"TREASURE ISLAND",description:"Acompanhar uma aventura, negociar decisões e justificar opiniões sobre personagens."},
+    {title:"SHAKESPEARE",description:"Explorar uma história adaptada e seus diálogos. The Tempest é a proposta inicial, sujeita a ajustes."},
+    {title:"REVISÃO E INTEGRAÇÃO",description:"Relacionar as leituras e usar o inglês em situações novas, com mais independência."},
+    {title:"NATAL",description:"Encontrar uma leitura especial, agradecer e compartilhar ideias e experiências."}
+  ];
+  const curriculumStops = isTweensCurriculum ? tweensCurriculumStops : kidsCurriculumStops;
+  const curriculumSkills = isTweensCurriculum ? [
+    ["Compreender e ler","Acompanhar histórias, recuperar detalhes e usar o contexto para construir sentido."],
+    ["Conversar e narrar","Recontar com mais espontaneidade, fazer perguntas e continuar a troca com o colega."],
+    ["Escrever e interpretar","Conectar acontecimentos, justificar opiniões e apoiar ideias em passagens das leituras."],
+    ["Pronúncia e autonomia","Ler com expressão, falar com clareza, pedir ajuda, cooperar e revisar."]
+  ] : kidsCurriculumSkills;
+  const curriculumLabel = isTweensCurriculum ? 'Tweens A2' : 'Kids A1+';
+  const curriculumIntro = isTweensCurriculum
+    ? 'Vamos consolidar o A2 e avançar em capacidades de B1 por meio das leituras, com mais autonomia para compreender, conversar, narrar e escrever. Quem já apresenta maior autonomia terá desafios ampliados.'
+    : 'Vamos fortalecer o A2 e avançar em direção ao A2+, com mais iniciativa para conversar, ler, narrar e escrever. As conquistas e os apoios serão acompanhados individualmente.';
+  const curriculumNote = isTweensCurriculum
+    ? 'O percurso, os recortes e as leituras poderão ser ajustados ao desenvolvimento da turma. As conquistas serão acompanhadas por evidências, respeitando o ponto de partida e os próximos passos de cada aluno.'
+    : 'O percurso previsto pode ser ajustado à aprendizagem. A2+ é uma meta de desenvolvimento, verificada por evidências; cada criança parte de um ponto diferente. Os próximos passos individuais estão logo abaixo.';
   const curriculumHtml = curriculumResource ? `<section class="section" aria-labelledby="curriculum-2027-title"><article class="curriculum-hero">
-    <div class="curriculum-top"><div><div class="eyebrow">Living Curriculum | Kids A1+</div><h2 id="curriculum-2027-title">Nosso percurso em 2027</h2><p>Vamos fortalecer o A2 e avançar em direção ao A2+, com mais iniciativa para conversar, ler, narrar e escrever. As conquistas e os apoios serão acompanhados individualmente.</p></div>
+    <div class="curriculum-top"><div><div class="eyebrow">Living Curriculum | ${esc(curriculumLabel)}</div><h2 id="curriculum-2027-title">Nosso percurso em 2027</h2><p>${esc(curriculumIntro)}</p></div>
     ${curriculumUrl ? `<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(curriculumUrl)}">Abrir mapa visual em PDF ↗</a>` : ''}</div>
     <div class="curriculum-route">${curriculumStops.map((x,i)=>`<section class="curriculum-stop"><span class="curriculum-number" aria-label="Unidade ${i+1}">${String(i+1).padStart(2,'0')}</span><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p></section>`).join('')}</div>
     <h3>O que queremos ver crescer</h3><div class="curriculum-skills">${curriculumSkills.map(x=>`<div class="curriculum-skill"><strong>${esc(x[0])}</strong>${esc(x[1])}</div>`).join('')}</div>
     <div class="curriculum-cycle"><span><b>SEE • VER</b> histórias, arte e ideias</span><span><b>LIVE • VIVER</b> investigar, conversar e experimentar</span><span><b>EXPRESS • EXPRESSAR</b> narrar, escrever e compartilhar</span></div>
-    <p class="curriculum-note">O percurso previsto pode ser ajustado à aprendizagem. A2+ é uma meta de desenvolvimento, verificada por evidências; cada criança parte de um ponto diferente. Os próximos passos individuais estão logo abaixo.</p>
+    <p class="curriculum-note">${esc(curriculumNote)}</p>
   </article></section>` : '';
 
   const reportsHtml = reports.length ? reports.map(r => `<article class="card report">
