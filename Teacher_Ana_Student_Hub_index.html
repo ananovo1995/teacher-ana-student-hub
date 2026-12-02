@@ -326,7 +326,7 @@ async function openStudent(studentId) {
       supabase.from('family_updates').select('*').eq('student_id', studentId).eq('published', true).order('lesson_date', {ascending:false}),
       supabase.from('task_assignments').select('task_id,status,completed_at').eq('student_id', studentId),
       profile.role === 'teacher' ? supabase.from('lesson_evidence').select('*').eq('student_id',studentId).order('lesson_date',{ascending:false}).limit(10) : Promise.resolve({data:[],error:null}),
-      supabase.from('resources').select('title,url,resource_type').eq('student_id',studentId).eq('family_visible',true).in('resource_type',['curriculum_2027_kids_a1plus','curriculum_2027_tweens_a2','curriculum_2027_tweens_b1']).limit(1)
+      supabase.from('resources').select('title,url,resource_type').eq('student_id',studentId).eq('family_visible',true).in('resource_type',['curriculum_2027_kids_a1plus','curriculum_2027_tweens_a2','curriculum_2027_tweens_b1','curriculum_2027_teens_b1plus']).limit(1)
     ]);
     for (const r of [sRes,rRes,pRes,eRes,uRes,aRes,upRes]) if (r.error) throw r.error;
 
@@ -401,8 +401,15 @@ function renderStudentHub(student, classes, reports, progress, units, tasks, upd
     {title:"REVISÃO E INTEGRAÇÃO",description:"Relacionar as obras e usar o inglês em situações novas, reconhecendo avanços e próximos passos."},
     {title:"NATAL",description:"Encontrar uma leitura curta especial, compartilhar reflexões e expressar gratidão e generosidade."}
   ];
-  const curriculumStops = isB1Curriculum ? b1CurriculumStops : (isTweensCurriculum ? tweensCurriculumStops : kidsCurriculumStops);
-  const curriculumSkills = isB1Curriculum ? [
+  const isTeensCurriculum = curriculumResource?.resource_type === 'curriculum_2027_teens_b1plus';
+  const teensCurriculumStops = [{"title":"AROUND THE WORLD IN EIGHTY DAYS","description":"Planejar, fazer previsões, imaginar alternativas e negociar decisões."},{"title":"THE PRINCE AND THE PAUPER","description":"Comparar perspectivas e refletir sobre identidade, tratamento e justiça."},{"title":"THE SCIENCE OF ATTENTION","description":"Investigar aprendizagem e distrações e avaliar estratégias com evidências."},{"title":"ITALY: PLACES, ART AND IDENTITY","description":"Relacionar lugares, arte e vida cotidiana e defender propostas."},{"title":"BENEATH THE SURFACE","description":"Explorar as profundezas do oceano, interpretar descobertas e justificar hipóteses."},{"title":"LIVING IN OUR CITY","description":"Combinar atividades, circular, resolver imprevistos e propor melhorias."},{"title":"REVISÃO E INTEGRAÇÃO","description":"Relacionar temas e usar o inglês em situações novas com mais independência."},{"title":"NATAL","description":"Encontrar uma leitura breve, refletir e compartilhar ideias e generosidade."}];
+  const curriculumStops = isTeensCurriculum ? teensCurriculumStops : (isB1Curriculum ? b1CurriculumStops : (isTweensCurriculum ? tweensCurriculumStops : kidsCurriculumStops));
+  const curriculumSkills = isTeensCurriculum ? [
+    ["Compreender e interpretar","Comparar perspectivas em leituras e escutas e selecionar evidências para uma resposta."],
+    ["Conversar e argumentar","Desenvolver uma posição, fazer perguntas, responder a contrapontos e reformular."],
+    ["Escrever e revisar","Organizar textos em parágrafos, escolher exemplos e adequar a linguagem ao leitor."],
+    ["Pronúncia e autonomia","Falar com clareza, ler com expressão, cooperar e aproveitar o feedback em novas situações."]
+  ] : isB1Curriculum ? [
     ["Compreender e interpretar","Acompanhar leituras e escutas, comparar perspectivas e apoiar interpretações em evidências."],
     ["Conversar e argumentar","Narrar, fazer perguntas, justificar opiniões e responder ao que o colega diz."],
     ["Escrever e revisar","Desenvolver ideias em parágrafos, escolher exemplos e revisar clareza e linguagem."],
@@ -413,13 +420,17 @@ function renderStudentHub(student, classes, reports, progress, units, tasks, upd
     ["Escrever e interpretar","Conectar acontecimentos, justificar opiniões e apoiar ideias em passagens das leituras."],
     ["Pronúncia e autonomia","Ler com expressão, falar com clareza, pedir ajuda, cooperar e revisar."]
   ] : kidsCurriculumSkills;
-  const curriculumLabel = isB1Curriculum ? 'Tweens B1' : (isTweensCurriculum ? 'Tweens A2' : 'Kids A1+');
-  const curriculumIntro = isB1Curriculum
+  const curriculumLabel = isTeensCurriculum ? 'Teens B1+' : (isB1Curriculum ? 'Tweens B1' : (isTweensCurriculum ? 'Tweens A2' : 'Kids A1+'));
+  const curriculumIntro = isTeensCurriculum
+    ? 'Vamos ampliar e consolidar capacidades de B2, com atenção especial à fala, à interação e à escrita. As metas e os apoios respeitam o ponto de partida de cada aluno. Os futuros entram em ensino formal, e o repertório retorna ao longo do ano.'
+    : isB1Curriculum
     ? 'Vamos consolidar e ampliar o B1 e desenvolver capacidades rumo ao B2 por meio da literatura, com mais independência para interpretar, conversar, argumentar e escrever. As metas e os apoios respeitam o perfil de cada aluno.'
     : isTweensCurriculum
     ? 'Vamos consolidar o A2 e avançar em capacidades de B1 por meio das leituras, com mais autonomia para compreender, conversar, narrar e escrever. Quem já apresenta maior autonomia terá desafios ampliados.'
     : 'Vamos fortalecer o A2 e avançar em direção ao A2+, com mais iniciativa para conversar, ler, narrar e escrever. As conquistas e os apoios serão acompanhados individualmente.';
-  const curriculumNote = isB1Curriculum
+  const curriculumNote = isTeensCurriculum
+    ? 'Os seis temas, a revisão e o Natal estão definidos como norte para 2027. Recursos, recortes e duração poderão ser ajustados à aprendizagem. O avanço será observado por habilidade, sem promessa de uma chegada uniforme ao B2. Os próximos passos individuais estão abaixo.'
+    : isB1Curriculum
     ? 'The Call of the Wild e The Hound of the Baskervilles são propostas provisórias e podem ser substituídos. O percurso e a duração das leituras serão ajustados à aprendizagem. As conquistas serão acompanhadas por habilidade; concluir os livros não garante automaticamente um novo nível.'
     : isTweensCurriculum
     ? 'O percurso, os recortes e as leituras poderão ser ajustados ao desenvolvimento da turma. As conquistas serão acompanhadas por evidências, respeitando o ponto de partida e os próximos passos de cada aluno.'
